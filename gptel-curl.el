@@ -363,7 +363,8 @@ Optional RAW disables text properties and transformation."
                       (progn (setq response (cons 'reasoning response))
                              (plist-put proc-info :reasoning-block 'in))
                     (plist-put proc-info :reasoning-block 'done)))
-                 ((length> response 0)
+                 ;; A parser may have ended reasoning from a separate field.
+                 ((and (not (eq reasoning-block t)) (length> response 0))
                   (if-let* ((idx (string-match-p "</think>" response)))
                       (progn
                         (funcall callback

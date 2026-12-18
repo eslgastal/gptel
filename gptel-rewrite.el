@@ -386,6 +386,8 @@ INFO is the async communication channel for the rewrite request."
               (proc-buf (cdr ov-and-buf))
               (buf (overlay-buffer ov)))
     (cond
+     ((equal response "")              ;no text in this chunk
+      (unless (plist-get info :stream) (gptel--rewrite-callback t info)))
      ((stringp response)                ;partial or fully successful result
       (with-current-buffer proc-buf     ;auxiliary buffer, insert text here and copy to overlay
         (let ((inhibit-modification-hooks nil)
@@ -413,6 +415,9 @@ INFO is the async communication channel for the rewrite request."
                (plist-get info :status) (plist-get info :buffer))
       (gptel--rewrite-callback 'abort info))
      ((consp response)) ;reasoning or tool calls -- don't care and not implemented, respectively
+     ((with-current-buffer proc-buf (= (buffer-size) 0))
+      (message "LLM returned no rewrite text; original text left unchanged.")
+      (gptel--rewrite-callback 'abort info))
      (t (let ((proc-buf (cdr-safe (plist-get info :context))) ;finished successfully
               (mkb (propertize "<mouse-1>" 'face 'help-key-binding)))
           (with-current-buffer proc-buf

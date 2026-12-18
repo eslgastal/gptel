@@ -230,20 +230,17 @@ information if the stream contains it."
                           (plist-put info :tool-use (cons tool-call (plist-get info :tool-use))))
                       ;; old tool block continues, so continue collecting arguments in :partial_json 
                       (push (plist-get func :arguments) (plist-get info :partial_json)))))
-                ;; Check for reasoning blocks, currently only used by Openrouter
-                ;; MAYBE: Should this be moved to a dedicated Openrouter backend?
-                (unless (or (eq (plist-get info :reasoning-block) 'done)
-                            (not (plist-member delta :reasoning)))
-                  (if-let* ((reasoning-chunk (plist-get delta :reasoning)) ;for openrouter
-                            ((not (eq reasoning-chunk :null))))
+                ;; OpenRouter can omit :reasoning from the first answer delta.
+                (unless (memq (plist-get info :reasoning-block) '(t done))
+                  (let ((reasoning (plist-get delta :reasoning))
+                        (content (plist-get delta :content)))
+                    (when (and (stringp reasoning) (not (string-empty-p reasoning)))
                       (plist-put info :reasoning
-                                 (concat (plist-get info :reasoning) reasoning-chunk))
-                    ;; Done with reasoning if we get non-empty content
-                    (if-let* ((c (plist-get delta :content))
-                              ((not (or (eq c :null) (string-empty-p c)))))
-                        (if (plist-member info :reasoning) ;Is this a reasoning model?
-                            (plist-put info :reasoning-block t) ;End of streaming reasoning block
-                          (plist-put info :reasoning-block 'done))))))))) ;Not using a reasoning model
+                                 (concat (plist-get info :reasoning) reasoning)))
+                    ;; :reasoning stays present after the filter drains it.
+                    (when (and (plist-member info :reasoning)
+                               (stringp content) (not (string-empty-p content)))
+                      (plist-put info :reasoning-block t))))))))
       (error (goto-char (match-beginning 0))))
     (apply #'concat (nreverse content-strs))))
 
